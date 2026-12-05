@@ -1,0 +1,83 @@
+{
+  "architecture": "arm64",
+  "deployment_target": "26.0",
+  "ffmpeg_configure": [
+    "--disable-debug",
+    "--disable-doc",
+    "--disable-autodetect",
+    "--enable-gpl",
+    "--enable-libx264",
+    "--enable-zlib",
+    "--enable-static",
+    "--disable-shared",
+    "--arch=aarch64",
+    "--cc=clang",
+    "--cxx=clang++",
+    "--extra-cflags=-arch arm64 -mmacosx-version-min=26.0",
+    "--extra-ldflags=-arch arm64 -mmacosx-version-min=26.0",
+    "--pkg-config-flags=--static"
+  ],
+  "schema": 1,
+  "source_date_epoch": 1790726400,
+  "toolchain": {
+    "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "linker": {
+      "version": "27106.1",
+      "architectures": [
+        "armv6",
+        "armv7",
+        "armv7s",
+        "arm64",
+        "arm64e",
+        "arm64_32",
+        "i386",
+        "x86_64",
+        "x86_64h",
+        "armv6m",
+        "armv7k",
+        "armv7m",
+        "armv7em",
+        "armv8m.main",
+        "armv8.1m.main"
+      ],
+      "lto": {
+        "runtime_api_version": 30,
+        "static_api_version": 30,
+        "version_string": "LLVM version 21.0.0"
+      },
+      "tapi": {
+        "version": "21.0.0",
+        "version_string": "Apple TAPI version 21.0.0 (tapi-2100.3.8.1)"
+      }
+    },
+    "sdk_version": "27.2",
+    "sdk_build": "26B118",
+    "sdk_inventory_sha256": "3eeaaace1fe22964c7d3bd96e1169ead3417cc1ff03dfa740c2445626bc9eff4",
+    "tools": {
+      "clang": "fc5e3cbba6ad54059295cad716aacb05ace8235f5f7a6031f1d8c15d24bd6d66",
+      "ld": "7f7041b1bb30e5e6a815a55edf374065d5c82e1ab93f84d5b6ed5656ded24bcf",
+      "ar": "3ebea26c97a260e844140b0c48eb7367dd0dc86b516da6befefdb09374f6d48c",
+      "strip": "719f0aebf5fe0f4ab4019a17442196aeba2d6e313dc6f414eafb6ed03ffce3ca",
+      "make": "ba5dd576c636ab1ed626f790be00c0aa71ea73befdaae478a8ac10577134a95c"
+    },
+    "pkg_config": "3.0.10"
+  },
+  "x264": {
+    "name": "x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.gz",
+    "revision": "b35605ace3ddf7c1a5d67a2eb553f034aef41d55",
+    "sha256": "cd71a7515b0e9a012e1ac9b1f8415bebcaf6fc97d4db32286642ac4c0fbe24f9",
+    "size": 1040327,
+    "url": "https://code.videolan.org/videolan/x264/-/archive/b35605ace3ddf7c1a5d67a2eb553f034aef41d55/x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.gz"
+  },
+  "x264_configure": [
+    "--host=aarch64-apple-darwin",
+    "--enable-static",
+    "--disable-cli",
+    "--disable-opencl",
+    "--disable-lsmash",
+    "--disable-swscale",
+    "--disable-ffms",
+    "--extra-cflags=-arch arm64 -mmacosx-version-min=26.0",
+    "--extra-ldflags=-arch arm64 -mmacosx-version-min=26.0"
+  ]
+}

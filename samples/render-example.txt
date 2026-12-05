@@ -1,0 +1,56 @@
+## From the checkout root:
+## Run: ./bin/h3cli --render samples/render-example.txt --dry-run
+## Then: ./bin/h3cli --render samples/render-example.txt --output-dir outputs/my-sequence
+## Replace the bundled reference and prompts with your own.
+
+#overlay-segment-name
+#seed-set 100,200
+#ref landscape ../tests/fixtures/cuda-reference/first.png
+
+### 1
+#frames 243
+#size 1024x768
+#steps 50
+#seed 42
+#refimage landscape
+#ref-image-size high
+subject_definitions:
+A calm landscape resembling <Picture 1>.
+summary:
+A peaceful view of the landscape.
+retention_analysis:
+Preserve the landscape's colors and soft natural light.
+detailed_description:
+A fixed camera watches the landscape in a gentle breeze.
+overall_soundscape:
+Soft wind and distant birds.
+non_diegetic_music:
+A quiet piano melody.
+
+### 2
+#continue
+#seed 43
+#refimage landscape
+## Omitted sections inherit automatically; these two replace their old bodies.
+summary:
+The camera begins moving through the landscape.
+detailed_description:
+The camera slowly moves forward through the same landscape, preserving the lighting of <Picture 1>.
+
+## This is an independent video. The reference list is empty again, while
+## size, frames, steps, seed and ref-image-size remain as last specified.
+### 3
+A red ceramic teapot on a wooden table, soft studio lighting, fixed camera. Quiet room ambience.
+
+### 4
+#continue
+#continue-mode bridge
+#seed 44
+Steam gradually rises from the same red ceramic teapot. Keep the camera and lighting steady.
+
+## Each of seed-100/ and seed-200/ contains 1.mp4, 2.mp4, 3.mp4, 4.mp4,
+## 1-merged.mp4, 3-merged.mp4 and render-example.mp4, with segment-name badges.
+## Effective seeds are 142/143/143/144 and 242/243/243/244 respectively.
+## Remove #seed-set for one sequence directly in the output directory.
+## Add a standalone #nomerge directive anywhere to disable every merge.
+## Add #unset OPTION before a later prompt to restore that option's native default.
