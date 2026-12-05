@@ -70,15 +70,17 @@ class Bundle(unittest.TestCase):
   self.env['LD_PRELOAD']='/must-not-load.so'
   r=self.run_bundle('a b','$(touch escaped)','',"'quoted'",'é 海')
   self.assertEqual(r.returncode,0,r.stderr);self.assertIn('preload=unset',r.stdout);self.assertIn('cwd='+str(self.work),r.stdout)
+  self.assertIn('h3cli: Unpacking bundled runtime for first use...\nh3cli: Bundled runtime ready.\n',r.stderr)
   self.assertIn('arg=$(touch escaped)',r.stdout);self.assertFalse((self.work/'escaped').exists())
   root=Path(self.info()['cache']);before={str(p):p.stat().st_mtime_ns for p in root.rglob('*')}
-  self.assertEqual(self.run_bundle().returncode,0)
+  warm=self.run_bundle();self.assertEqual(warm.returncode,0,warm.stderr);self.assertNotIn('h3cli:',warm.stderr)
   self.assertEqual(before,{str(p):p.stat().st_mtime_ns for p in root.rglob('*')})
   self.assertEqual(self.run_bundle('status').returncode,19)
  def test_parallel_first_launches(self):
   with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
    results=list(pool.map(lambda _:self.run_bundle(),range(6)))
   self.assertTrue(all(r.returncode==0 for r in results),[r.stderr for r in results])
+  self.assertEqual(sum('Unpacking bundled runtime' in r.stderr for r in results),1)
   self.assertEqual(len(list(self.cache.glob('*/.ready.json'))),1)
  def test_symlink_rename_readonly_download_and_relocated_cache(self):
   renamed=self.work/'renamed tool';self.binary.rename(renamed);renamed.chmod(0o555);self.binary.symlink_to(renamed.name)

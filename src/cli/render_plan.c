@@ -364,7 +364,11 @@ static int parse(h3_render_plan *p, const h3_request *defaults, const char *base
         if (!strncmp(clean, "###", 3) || !strncmp(clean, "!###", 4)) {
             if (s) finish_prompt(p, seen);
             int skipped = clean[0] == '!';
-            char *label = trim(clean + (skipped ? 4 : 3));
+            char *label = clean + (skipped ? 4 : 3);
+            size_t arrows = strspn(label, ">");
+            if (arrows > 2 || (label[arrows] && !isspace((unsigned char)label[arrows])))
+                arrows = 0;
+            label = trim(label + arrows);
             len = strlen(label);
             if (len > 3 && !strcmp(label + len - 3, "###") && isspace((unsigned char)label[len-4])) {
                 label[len-3] = 0; label = trim(label);
@@ -380,6 +384,8 @@ static int parse(h3_render_plan *p, const h3_request *defaults, const char *base
             if (!grown) { free(clean_copy); snprintf(error, size, "out of memory"); goto done; }
             p->segments = grown; s = &p->segments[p->count]; memset(s, 0, sizeof(*s));
             s->line = number; s->skipped = skipped;
+            s->use_last_sections = arrows == 1;
+            s->continuing = arrows == 2;
             s->label = copy(label);
             len = strlen(label);
             s->name = h3_render_format("%s%s", label, len >= 4 && !strcasecmp(label + len - 4, ".mp4") ? "" : ".mp4");

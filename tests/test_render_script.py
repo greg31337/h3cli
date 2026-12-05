@@ -734,6 +734,31 @@ Three.
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertFalse(self.out.exists())
 
+    def test_arrow_headings_match_directive_plans(self):
+        for arrows, directive in [('>', '#use-last-sections'), ('>>', '#continue')]:
+            for skip in ('', '!'):
+                with self.subTest(arrows=arrows, skip=skip):
+                    first = (f'#seed-set 1,2\n{skip}### first\n#frames 56\n'
+                             'subject_definitions:\nA fox.\nsummary:\nThe fox waits.\n')
+                    prompt = 'summary:\nThe fox runs.'
+                    longhand = first + f'{skip}### Next shot ###\n{directive}\n' + prompt
+                    shorthand = first + f'{skip}###{arrows}\tNext shot ###\n' + prompt
+                    self.assertEqual(self.plan(shorthand), self.plan(longhand))
+
+    def test_arrow_heading_validation_and_literal_names(self):
+        for arrows, directive in [('>', '#use-last-sections'), ('>>', '#continue')]:
+            heading = '###' + arrows
+            for text, error in [(heading + ' first\nOne.', 'preceding segment'),
+                                ('### first\nOne.\n' + heading, 'filename'),
+                                (f'### first\nOne.\n{heading} next\n{directive}\nTwo.', 'once')]:
+                with self.subTest(text=text):
+                    result = self.invoke(text)
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn(error, result.stderr)
+        rows = self.plan('### > first\nOne.\n###>>literal\nTwo.')['segments']
+        self.assertEqual([row['name'] for row in rows], ['> first.mp4', '>>literal.mp4'])
+        self.assertFalse(any(row['continuing'] or row['use_last_sections'] for row in rows))
+
     def test_use_last_sections_can_explicitly_inherit_from_skipped_segment(self):
         rows = self.plan('!### a\nsubject_definitions:\nCat.\nsummary:\nOld.\n'
                          '### b\n#use-last-sections\nsummary:\nNew.')['segments']

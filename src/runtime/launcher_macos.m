@@ -1,5 +1,6 @@
 /* macOS bootstrap: system Foundation/CommonCrypto/zlib only. No shell or tools. */
 #import "src/runtime/macos.h"
+#include "unpack_progress.h"
 #include <mach-o/loader.h>
 #include <mach-o/dyld.h>
 #include <sys/mman.h>
@@ -63,7 +64,7 @@ static NSArray *members(NSDictionary *manifest,uint64_t compressed,uint64_t expa
     if(offset!=compressed||total!=expanded||![seen containsObject:@"bin/h3cli"]||![seen containsObject:@"share/h3cli/runtime.json"])h3_mac_fail(@"incomplete member inventory");
     return files;
 }
-static void extract(int root,NSArray *files,const unsigned char *payload){
+static void extract(int root,NSArray *files,const unsigned char *payload,h3_unpack_progress *progress){
     for(NSDictionary *f in files){
         NSString *path=f[@"path"];int parent=h3_mac_parent(root,path,YES);
         int fd=openat(parent,path.lastPathComponent.fileSystemRepresentation,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
@@ -76,6 +77,7 @@ static void extract(int root,NSArray *files,const unsigned char *payload){
             z.next_out=buffer;z.avail_out=sizeof(buffer);status=inflate(&z,Z_NO_FLUSH);size_t n=sizeof(buffer)-z.avail_out;
             if(!bounded(count,n,size))h3_mac_fail(@"expanded member exceeds its limit");count+=n;
             size_t done=0;while(done<n){ssize_t wrote=write(fd,buffer+done,n-done);if(wrote<0&&errno==EINTR)continue;if(wrote<=0)h3_mac_fail(@"extraction write failed (check free space)");done+=(size_t)wrote;}
+            h3_unpack_advance(progress,n);
             if(status==Z_OK&&!n&&!z.avail_in&&!remaining)h3_mac_fail(@"truncated compressed member");
         }
         if(status!=Z_STREAM_END||remaining||z.avail_in||count!=size)h3_mac_fail(@"invalid compressed member");inflateEnd(&z);
@@ -127,20 +129,25 @@ int main(int argc,char **argv){
         int locked;do{locked=flock(lock,LOCK_EX);}while(locked&&errno==EINTR);
         if(locked)h3_mac_fail([NSString stringWithFormat:@"cannot lock extraction: %s",strerror(errno)]);
         int root=openat(cachefd,identity.UTF8String,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
-        if(root<0){
+        BOOL unpack = root < 0;
+        h3_unpack_progress progress;
+        if(unpack){
             if(errno!=ENOENT)h3_mac_fail(@"unsafe existing runtime");
             struct statvfs space;if(fstatvfs(cachefd,&space)||!space.f_frsize||expanded>UINT64_MAX-16*1024*1024||space.f_bavail<((expanded+16*1024*1024)/space.f_frsize)+1)h3_mac_fail(@"insufficient cache free space");
+            progress = h3_unpack_begin(expanded);
             if(![h3_mac_sha(payload,(size_t)z) isEqual:digest_hex(p+72)])h3_mac_fail(@"payload hash mismatch");
             NSString *stage=[@".stage-" stringByAppendingString:NSUUID.UUID.UUIDString];
             if(mkdirat(cachefd,stage.UTF8String,0700))h3_mac_fail(@"cannot stage runtime");
             root=openat(cachefd,stage.UTF8String,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);if(root<0)h3_mac_fail(@"cannot open staging directory");
-            extract(root,files,payload);
+            extract(root,files,payload,&progress);
             NSMutableDictionary *stamps=[NSMutableDictionary dictionary];
             for(NSDictionary *f in files){NSString *name=f[@"path"];int parent=h3_mac_parent(root,name,NO);if(fstatat(parent,name.lastPathComponent.fileSystemRepresentation,&st,AT_SYMLINK_NOFOLLOW))h3_mac_fail(@"cannot record readiness");stamps[name]=h3_mac_stamp(&st);close(parent);}
             h3_mac_write(root,@".ready.json",h3_mac_encode(@{@"manifest":manifest,@"files":stamps}),0600);
             if(fsync(root)||renameat(cachefd,stage.UTF8String,cachefd,identity.UTF8String)||fsync(cachefd))h3_mac_fail(@"cannot publish runtime");
         }
-        h3_mac_verify(root,manifest);close(root);flock(lock,LOCK_UN);close(lock);close(cachefd);munmap((void *)mapped,size);
+        h3_mac_verify(root,manifest);
+        if(unpack)h3_unpack_finish(&progress);
+        close(root);flock(lock,LOCK_UN);close(lock);close(cachefd);munmap((void *)mapped,size);
         h3_mac_clean_environment();
         NSString *runtime=[cache stringByAppendingPathComponent:identity],*core=[runtime stringByAppendingPathComponent:@"bin/h3cli"];
         setenv("H3CLI_RUNTIME_ROOT",runtime.fileSystemRepresentation,1);execv(core.fileSystemRepresentation,argv);

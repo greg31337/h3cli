@@ -122,7 +122,17 @@ The boat continues past the reeds.
 A blue toy boat beside a wooden dock.
 ```
 
-A `### NAME` heading starts `NAME.mp4`; an existing `.mp4` suffix is retained.
+A `### NAME` heading starts `NAME.mp4`. An existing `.mp4` suffix is retained.
+
+| Heading | Equivalent directive after `### NAME` | Effect |
+| --- | --- | --- |
+| `###> NAME` | `#use-last-sections` | Start an independent shot and inherit omitted prompt sections. |
+| `###>> NAME` | `#continue` | Continue the preceding video and inherit omitted prompt sections. |
+
+Place the arrows directly after `###` and leave whitespace before the name.
+Both forms need a preceding segment. The usual skip prefix works with either
+form (`!###> NAME` or `!###>> NAME`).
+
 Names must be unique, contain no directories or control characters, and must
 not collide with an enabled merge output. Collisions are rejected without
 rendering, including names differing only by case.
@@ -162,7 +172,7 @@ combinations produce diagnostics before generation starts.
 
 ## File-wide directives
 
-These directives must appear **before the first `###` or `!###` heading**.
+These directives must appear **before the first segment heading**.
 They can be combined, and `--dry-run` shows the expanded seeds, alias paths,
 segment labels and output destinations.
 
@@ -368,9 +378,8 @@ immediately preceding rendered segment:
 #frames 22
 summary:
 A cat sits beside a garden gate.
-### next
+###> next
 #ref-image #last-segment-frame -1
-#use-last-sections
 summary:
 The same cat walks through the gate.
 ```
@@ -445,8 +454,7 @@ overall_soundscape:
 Soft water and a light breeze.
 non_diegetic_music:
 A quiet piano melody.
-### drifting
-#continue
+###>> drifting
 summary:
 The boat drifts away from the reeds.
 detailed_description:

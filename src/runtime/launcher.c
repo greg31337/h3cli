@@ -3,6 +3,7 @@
  * link extraction, shell, mount, network operation or background process.
  */
 #define _GNU_SOURCE
+#include "unpack_progress.h"
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -145,7 +146,7 @@ static int ready(int root,json_object *files,const char *identity) {
     }
     json_object_put(r);return ok;
 }
-static void extract_file(int archive,uint64_t base,int root,json_object *record) {
+static void extract_file(int archive,uint64_t base,int root,json_object *record,h3_unpack_progress *progress) {
     const char *name=json_object_get_string(field(record,"path",json_type_string));char leaf[NAME_MAX+1];
     int parent=leaf_parent(root,name,1,leaf),out=openat(parent,leaf,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);close(parent);if(out<0)system_error("create payload file");
     uint64_t pos=base+number(record,"offset"),remaining=number(record,"packed"),written=0,size=number(record,"size");
@@ -159,6 +160,7 @@ static void extract_file(int archive,uint64_t base,int root,json_object *record)
         if (n > size - written)
             die("expanded file exceeds manifest size");
         write_all(out, buffer, n);
+        h3_unpack_advance(progress, n);
         SHA256_Update(&hash, buffer, n);
         written += n;
         if(status!=Z_OK&&status!=Z_STREAM_END)die("corrupt compressed file: %s",name);
@@ -226,13 +228,15 @@ int main(int argc,char **argv) {
         if(errno!=ENOENT)system_error("inspect runtime cache");
         struct statvfs space;if(fstatvfs(cachefd,&space))system_error("inspect free cache space");
         if(total>(uint64_t)space.f_bavail*(uint64_t)space.f_frsize)die("not enough disk space to extract runtime (%"PRIu64" bytes needed)",total);
+        h3_unpack_progress progress = h3_unpack_begin(total);
         file_digest(fd,po,pl,digest);if(memcmp(digest,footer+80,32))die("payload checksum mismatch");
         char stage[PATH_MAX];if(snprintf(stage,sizeof(stage),"%s/.extract-XXXXXX",cache)>=(int)sizeof(stage))die("staging path too long");
         if (!mkdtemp(stage))
             system_error("create extraction staging directory");
         int dir = directory(stage);
-        for(size_t i=0;i<json_object_array_length(files);i++)extract_file(fd,po,dir,json_object_array_get_idx(files,i));
+        for(size_t i=0;i<json_object_array_length(files);i++)extract_file(fd,po,dir,json_object_array_get_idx(files,i),&progress);
         write_ready(dir,files,identity);close(dir);if(rename(stage,root)||fsync(cachefd))system_error("publish runtime cache");
+        h3_unpack_finish(&progress);
     }
     json_object_put(manifest);close(fd);close(lock);close(cachefd);launch(root,argc,argv);return 125;
 }

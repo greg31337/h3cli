@@ -105,7 +105,7 @@ def payload(root, destination, source=ROOT):
                         'sha256':hashlib.sha256(raw).hexdigest()})
         data.extend(packed); total += len(raw)
     launcher = hashlib.sha256()
-    for name in ('launcher_macos.m','macos.m','macos.h'):
+    for name in ('launcher_macos.m','macos.m','macos.h','unpack_progress.h'):
         launcher.update((Path(source)/'src/runtime'/name).read_bytes())
     manifest = {'schema':1, 'protocol':1, 'platform':'macos-arm64',
                 'launcher_source_sha256':launcher.hexdigest(), 'files':records}

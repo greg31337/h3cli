@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import resource
 import shutil
 import signal
@@ -75,13 +76,27 @@ class Bundle(unittest.TestCase):
   self.assertEqual(self.info()['platform'],'macos-arm64');self.assertFalse(self.cache.exists())
   r=self.run_bundle('a b','$(touch escaped)','é 海','')
   self.assertEqual(r.returncode,0,r.stderr);self.assertIn('cwd='+str(self.work),r.stdout);self.assertIn('offline=1',r.stdout)
+  self.assertEqual(r.stderr.splitlines(),['h3cli: Unpacking bundled runtime for first use...', 'h3cli: Bundled runtime ready.'])
   self.assertIn('arg=$(touch escaped)',r.stdout);self.assertFalse((self.work/'escaped').exists())
-  stamps={str(p):p.stat().st_mtime_ns for p in self.cache.rglob('*')};self.assertEqual(self.run_bundle().returncode,0)
+  stamps={str(p):p.stat().st_mtime_ns for p in self.cache.rglob('*')}
+  warm=self.run_bundle();self.assertEqual(warm.returncode,0,warm.stderr);self.assertEqual(warm.stderr,'')
   self.assertEqual(stamps,{str(p):p.stat().st_mtime_ns for p in self.cache.rglob('*')})
   self.assertEqual(self.run_bundle('status').returncode,19)
+ def test_terminal_unpack_progress(self):
+  master,slave=os.openpty()
+  with os.fdopen(master,'rb',buffering=0) as reader,os.fdopen(slave,'wb') as terminal:
+   result=subprocess.run([self.binary,'stdin'],input=b'q',stdout=subprocess.PIPE,stderr=terminal,env=self.env,timeout=30,check=True)
+   self.assertEqual(result.stdout,b'q')
+   os.set_blocking(master,False)
+   output=reader.read() or b''
+  percentages=list(map(int,re.findall(rb'(\d+)%',output)))
+  self.assertGreater(len(percentages),2,output)
+  self.assertEqual((percentages[0],percentages[-1]),(0,100))
+  self.assertEqual(percentages,sorted(set(percentages)))
  def test_concurrent(self):
   with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:rows=list(pool.map(lambda _:self.run_bundle(),range(8)))
   self.assertTrue(all(r.returncode==0 for r in rows),[r.stderr for r in rows]);self.assertEqual(len(list(self.cache.glob('*/.ready.json'))),1)
+  self.assertEqual(sum('Unpacking bundled runtime' in r.stderr for r in rows),1)
  def test_relocation_readonly_symlink_unicode(self):
   moved=self.work/'renamed 海 cli';self.binary.rename(moved);moved.chmod(0o555);self.binary.symlink_to(moved.name)
   self.assertEqual(self.run_bundle().returncode,0);first=self.cache_root()
